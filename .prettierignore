@@ -1,0 +1,8 @@
+node_modules/
+cypress-cache/
+cypress/reports/
+cypress/_debug/
+cypress/screenshots/
+cypress/videos/
+performance/resultados/
+package-lock.json

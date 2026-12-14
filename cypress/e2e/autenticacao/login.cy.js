@@ -1,19 +1,18 @@
-import Login from "../../pages/login";
-import rotas from "../../pages/rotas";
+import Login from "../../pages/auth/login";
 
-describe("Login", { testIsolation: true }, () => {
-  // Cada teste parte da tela de login limpa.
+// Login pela tela no ambiente da execução (baseUrl/credenciais do ENV). Sem cy.session: cada teste parte do zero.
+describe("Login", () => {
   beforeEach(() => {
-    Login.visitarApp();
+    // Arrange
+    Login.visitarPaginaLogin();
   });
 
-  // Usa as credenciais do ambiente ativo (DEV_* ou PROD_* no .env)
   it("Realizar login com sucesso", () => {
     // Act
-    Login.autenticar();
+    Login.preencherCredenciaisValidas();
 
     // Assert
-    rotas.validarHome();
+    Login.verificarAppAberto();
   });
 
   it("Realizar login com credenciais inválidas", () => {
@@ -22,7 +21,7 @@ describe("Login", { testIsolation: true }, () => {
 
     // Assert
     Login.verificarMensagemCredenciaisInvalidas();
-    rotas.validarLogin();
+    Login.verificarAindaNaTelaDeLogin();
   });
 
   it("Realizar login com campos vazios", () => {
@@ -31,6 +30,6 @@ describe("Login", { testIsolation: true }, () => {
 
     // Assert
     Login.verificarMensagemCamposVazios();
-    Login.validarTelaLogin();
+    Login.verificarAindaNaTelaDeLogin();
   });
 });

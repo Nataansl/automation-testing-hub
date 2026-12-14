@@ -1,25 +1,21 @@
 // Seletores do módulo de exemplo (CRUD genérico).
-// Use este arquivo como modelo: copie a pasta "exemplo" para cada novo
-// módulo da sua aplicação e ajuste os seletores.
+// Modelo: copie a pasta "exemplo" para cada novo módulo e ajuste os seletores.
 export const elements = {
-  // Navegação
-  menuItem: "[data-cy='menu-exemplo']",
   rota: "/exemplo",
 
   // Botões
-  botaoAdicionar: "[data-cy='botao-adicionar']",
+  botaoNovo: "[data-cy='botao-novo']",
   botaoSalvar: "[data-cy='botao-salvar']",
+  botaoCancelar: "[data-cy='botao-cancelar']",
   botaoConfirmar: "[data-cy='botao-confirmar']",
 
   // Formulário
+  formulario: "[data-cy='formulario']",
   inputDescricao: "[data-cy='input-descricao']",
+  inputPesquisar: "[data-cy='input-pesquisar']",
 
   // Tabela
   linhaTabela: "tr",
   botaoEditar: "[data-cy='botao-editar']",
   botaoExcluir: "[data-cy='botao-excluir']",
-
-  // Notificação (toast)
-  notificationTitle: "[data-cy='notificacao-titulo']",
-  notificationMessage: "[data-cy='notificacao-mensagem']",
 };
