@@ -1,0 +1,50 @@
+# Suíte E2E agendada + disparo manual. Roda num runner próprio (self-hosted): a máquina de QA ou uma VM
+# do seu provedor de nuvem. Configuração passo a passo: docs/ci-github-actions.md.
+name: E2E (DEV)
+
+on:
+  schedule:
+    # Seg a sex, 05:00 UTC = 02:00 em Brasília.
+    - cron: "0 5 * * 1-5"
+  workflow_dispatch:
+
+# Nunca 2 execuções ao mesmo tempo com a mesma conta de teste.
+concurrency:
+  group: e2e-dev
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: [self-hosted, e2e]
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Mantém node_modules, cypress-cache e o histórico de relatórios entre as execuções.
+          clean: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - run: npm ci --no-audit --no-fund
+
+      - name: Suíte (login + módulos)
+        continue-on-error: true # o placar por categoria (último passo) decide se o job falha
+        run: npm run cy:run:dev:suite
+        env:
+          BASE_URL_DEV: ${{ secrets.BASE_URL_DEV }}
+          API_URL_DEV: ${{ secrets.API_URL_DEV }}
+          USER_DEV: ${{ secrets.USER_DEV }}
+          PASSWORD_DEV: ${{ secrets.PASSWORD_DEV }}
+
+      - name: Relatório Allure
+        if: always()
+        run: npm run allure:gerar -- 2
+
+      - name: Placar (falha só com "Falha nova")
+        if: always()
+        run: npm run allure:checar

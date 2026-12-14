@@ -1,18 +1,23 @@
 # automation-testing-hub
 
-Arquitetura de referência para automação de testes End-to-End com Cypress, pronta para ser adaptada a qualquer aplicação web. Traz Page Object Pattern, suporte a múltiplos ambientes (dev/prod), credenciais isoladas em `.env`, comandos customizados reutilizáveis e relatórios HTML/JUnit.
+Arquitetura de referência para automação de testes **End-to-End com Cypress**, pronta para ser adaptada a qualquer aplicação web.
 
-O objetivo é servir como **ponto de partida padronizado**: basta apontar a URL e as credenciais do seu ambiente de teste, ajustar os seletores e começar a escrever cenários, sem precisar montar a estrutura do zero.
+Traz Page Objects, múltiplos ambientes (dev/prod), credenciais isoladas em `.env`, relatório **Allure** com histórico por execução, testes de **acessibilidade** (WCAG), **regressão visual**, **dados fictícios** (Faker) e **teste de carga** com JMeter.
+
+O objetivo é ser um **ponto de partida padronizado**: aponte a URL e as credenciais do seu ambiente de teste, ajuste os seletores e comece a escrever cenários.
 
 ---
 
 ## 📌 Tecnologias
 
-* Cypress
-* JavaScript / Node.js
-* dotenv
-* Mochawesome Reporter
-* Mocha JUnit Reporter
+- Cypress 15 · JavaScript / Node.js 22.18+
+- Allure Report 3 (`allure-cypress`)
+- axe-core (`cypress-axe`) — acessibilidade
+- pixelmatch + pngjs — regressão visual
+- Faker — dados fictícios
+- Testing Library + cypress-real-events
+- ESLint + Prettier
+- JMeter — carga
 
 ---
 
@@ -20,144 +25,172 @@ O objetivo é servir como **ponto de partida padronizado**: basta apontar a URL 
 
 ```
 .
-├── .env.example              # Modelo de variáveis (URL, usuário, senha)
-├── cypress.config.js         # Configuração central + seleção de ambiente
+├── .env.example                  # Modelo de variáveis (URL, usuário, senha)
+├── cypress.config.js             # Configuração central + seleção de ambiente
+├── allurerc.mjs                  # Categorias do relatório Allure
+├── eslint.config.mjs / .prettierrc.json / jsconfig.json
 ├── cypress/
-│   ├── e2e/                  # Specs (cenários de teste), separados por domínio
-│   │   ├── autenticacao/
-│   │   │   └── login.cy.js
-│   │   └── exemplo/
-│   │       └── exemploCrud.cy.js
-│   ├── fixtures/             # Massa de dados de teste (JSON, arquivos de upload…)
-│   │   └── exemplo.json
-│   ├── pages/                # Page Objects
+│   ├── e2e/                      # Specs (cenários), uma pasta por domínio
+│   │   ├── autenticacao/login.cy.js
+│   │   ├── exemplo/exemploCrud.cy.js
+│   │   ├── navegacao/menu.cy.js
+│   │   ├── acessibilidade/acessibilidade.cy.js
+│   │   └── regressaoVisual/regressaoVisual.cy.js
+│   ├── fixtures/                 # Massa de dados (JSON)
+│   ├── pages/auth/<modulo>/      # Page Objects (elements.js = seletores, index.js = ações)
 │   │   ├── login/
-│   │   │   ├── elements.js   # Seletores + mensagens esperadas
-│   │   │   └── index.js      # Ações da página
-│   │   ├── exemplo/          # Modelo de módulo CRUD
-│   │   └── rotas/            # Asserções de URL/rota
-│   └── support/
-│       ├── commands.js       # Comandos customizados (cy.entrarNoApp, cy.irPara…)
-│       └── e2e.js            # Configuração global
-├── .github/workflows/        # Pipeline GitHub Actions
-└── .gitlab-ci.yml            # Pipeline GitLab CI
+│   │   ├── menu/
+│   │   └── exemplo/              # Modelo de módulo CRUD
+│   ├── plugins/
+│   │   └── regressaoVisual.js    # Comparação de imagens (lado Node)
+│   ├── support/
+│   │   ├── e2e.js                # Configuração global (imports, exceções, HTML da falha)
+│   │   ├── commands.js           # Comandos customizados (login, navegação, API…)
+│   │   ├── acessibilidade.js     # cy.verificarAcessibilidade
+│   │   ├── regressaoVisual.js    # cy.compararVisual
+│   │   ├── bugsConhecidos.js     # Bugs já reportados (não reprovam o CI)
+│   │   ├── dadosBase.js          # Registros fixos usados como pré-requisito
+│   │   ├── dadosFake.js          # CPF, CNPJ, nome, e-mail… fictícios (LGPD)
+│   │   └── index.d.ts            # Tipos dos comandos (autocompletar)
+│   └── visual/referencia/        # Prints aprovados da regressão visual (versionados)
+├── scripts/                      # Runner da suíte, Allure e JMeter
+├── performance/jmeter/           # Plano de carga
+├── docs/                         # Guias (CI)
+└── .github/workflows/e2e.yml     # Pipeline GitHub Actions
 ```
 
 ---
 
 ## 🏗️ Arquitetura
 
-O projeto é organizado em camadas, cada uma com uma única responsabilidade:
+Cada camada tem uma única responsabilidade:
 
-| Camada | Pasta | Responsabilidade |
-| ------ | ----- | ---------------- |
-| **Configuração** | `cypress.config.js` + `.env` | Define o ambiente ativo (`dev`/`prod`), a URL base, as credenciais, timeouts e relatórios. Nenhum dado sensível fica no código. |
-| **Specs (cenários)** | `cypress/e2e/<dominio>/` | Descrevem **o que** é testado, no padrão AAA (Arrange / Act / Assert). Não contêm seletores nem detalhes de tela. |
-| **Page Objects** | `cypress/pages/<pagina>/` | Descrevem **como** interagir com cada tela. `elements.js` guarda os seletores e textos esperados; `index.js` expõe as ações (preencher, salvar, excluir…). |
-| **Rotas** | `cypress/pages/rotas/` | Centraliza as asserções de navegação (URL alcançada após cada ação). |
-| **Comandos customizados** | `cypress/support/commands.js` | Ações transversais reutilizadas por qualquer spec: login (`cy.entrarNoApp`), navegação idempotente (`cy.irPara`), interceptação e validação de API (`cy.interceptarApi` / `cy.aguardarApi`). |
-| **Massa de dados** | `cypress/fixtures/` | Dados de entrada dos testes em JSON, separados da lógica. |
-| **CI/CD** | `.github/workflows/`, `.gitlab-ci.yml` | Execução automática em pipeline, com credenciais vindas de *secrets*. |
+| Camada                    | Pasta                                       | Responsabilidade                                                                             |
+| ------------------------- | ------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| **Configuração**          | `cypress.config.js` + `.env`                | Ambiente ativo, URL, credenciais, relatório e tasks do Node. Nenhum dado sensível no código. |
+| **Specs**                 | `cypress/e2e/<dominio>/`                    | **O que** é testado, no padrão AAA (Arrange / Act / Assert). Sem seletores.                  |
+| **Page Objects**          | `cypress/pages/auth/<modulo>/`              | **Como** interagir com a tela. `elements.js` guarda seletores; `index.js` expõe as ações.    |
+| **Comandos customizados** | `cypress/support/commands.js`               | Ações reutilizáveis: `cy.login`, `cy.irPara`, `cy.escutarGravacao`, `cy.preencher`…          |
+| **Dados**                 | `fixtures/`, `dadosFake.js`, `dadosBase.js` | Massa fixa, dados fictícios e registros de pré-requisito.                                    |
+| **Qualidade extra**       | `acessibilidade.js`, `regressaoVisual.js`   | WCAG A/AA e comparação visual, anexados no Allure.                                           |
+| **Relatórios / CI**       | `scripts/`, `allurerc.mjs`, `.github/`      | Histórico por execução, placar por categoria e execução agendada.                            |
 
 ### Fluxo de um teste
 
 ```
-Spec (e2e/)  ──►  Page Object (pages/)  ──►  Seletores (elements.js)
-     │                    │
-     │                    └──►  Comandos customizados (support/)
+Spec (e2e/) ──► Page Object (pages/auth/) ──► Seletores (elements.js)
+     │                  │
+     │                  └──► Comandos customizados (support/)
      │
-     └──►  Asserções de rota (pages/rotas)      Dados ◄── fixtures/
-                                                Config ◄── .env
+     └──► Dados ◄── fixtures/ · dadosFake.js          Config ◄── .env
 ```
 
-1. O spec chama ações de alto nível (`exemplo.novoRegistro(...)`).
-2. O Page Object executa a ação usando os seletores do `elements.js`.
-3. Login, navegação e chamadas de API passam pelos comandos customizados.
-4. O spec valida o resultado (registro na tabela, rota, mensagem).
-
-Se um seletor mudar na aplicação, a correção é feita **em um único lugar** (`elements.js`), sem tocar nos specs.
+Se um seletor mudar na aplicação, a correção é feita **em um único lugar** (`elements.js`).
 
 ---
 
 ## ⚙️ Instalação
 
 ```bash
-git clone <url-do-seu-repositorio>
+git clone https://github.com/Nataansl/automation-testing-hub.git
 cd automation-testing-hub
 npm install
+cp .env.example .env   # e preencha
 ```
 
----
+| Variável                      | Descrição                                    |
+| ----------------------------- | -------------------------------------------- |
+| `ENV`                         | Ambiente padrão (`dev` ou `prod`)            |
+| `BASE_URL_DEV` / `_PROD`      | URL raiz da aplicação                        |
+| `API_URL_DEV` / `_PROD`       | URL da API (opcional: login via API e carga) |
+| `USER_DEV` / `PASSWORD_DEV`   | Usuário de teste do dev                      |
+| `USER_PROD` / `PASSWORD_PROD` | Usuário de teste do prod                     |
+| `JMETER_HOME`                 | Pasta do JMeter (opcional)                   |
 
-## 🔐 Onde colocar URL, login e senha
+> ⚠️ O `.env` está no `.gitignore` e **nunca** deve ser commitado. Use sempre um usuário exclusivo de teste.
 
-1. Copie o modelo:
-
-   ```bash
-   cp .env.example .env
-   ```
-
-2. Preencha o `.env` com os dados do **seu** ambiente de teste:
-
-   | Variável        | Descrição                                   |
-   | --------------- | ------------------------------------------- |
-   | `ENV`           | Ambiente padrão (`dev` ou `prod`)           |
-   | `BASE_URL_DEV`  | URL da aplicação em desenvolvimento         |
-   | `BASE_URL_PROD` | URL da aplicação em produção                |
-   | `DEV_USER`      | Usuário de teste do ambiente dev            |
-   | `DEV_PASSWORD`  | Senha do usuário de teste do ambiente dev   |
-   | `PROD_USER`     | Usuário de teste do ambiente prod           |
-   | `PROD_PASSWORD` | Senha do usuário de teste do ambiente prod  |
-
-> ⚠️ O `.env` está no `.gitignore` e **nunca** deve ser commitado. Use sempre um usuário exclusivo para testes, nunca credenciais pessoais ou de clientes.
-
-O `cypress.config.js` lê o `.env`, escolhe a URL/credenciais conforme `ENV` e as expõe para os testes via `Cypress.env("username")` e `Cypress.env("password")`.
+As credenciais chegam aos testes só por `cy.env(["username", "password"])` (com `allowCypressEnv: false`); configurações públicas, como a URL da API, por `Cypress.expose("apiUrl")`.
 
 ---
 
 ## 🧩 Adaptando para a sua aplicação
 
-1. **Seletores do login** → `cypress/pages/login/elements.js`
-   Ajuste `emailInput`, `passwordInput`, `loginButton` e `areaLogada` (elemento que só aparece após logar).
-2. **Mensagens esperadas** → objeto `mensagens` no mesmo arquivo.
-3. **Rotas** → `cypress/pages/rotas/index.js`.
-4. **Novos módulos** → copie `cypress/pages/exemplo/` e `cypress/e2e/exemplo/`, renomeie e ajuste os seletores.
-5. **Massa de dados** → `cypress/fixtures/`.
+1. **Login** → `cypress/pages/auth/login/elements.js`: rota, seletores, `areaLogada` e mensagens.
+2. **Menu** → `cypress/pages/auth/menu/index.js` e a lista `MODULOS` em `e2e/navegacao/menu.cy.js`.
+3. **Novos módulos** → copie `pages/auth/exemplo/` e `e2e/exemplo/`, renomeie e ajuste.
+4. **Login via API** (opcional) → constantes no topo de `cy.loginApi` em `support/commands.js`.
+5. **Acessibilidade / visual** → listas de telas nos specs de `acessibilidade/` e `regressaoVisual/`.
+6. **Carga** → endpoints em `performance/jmeter/leitura-dev.jmx`.
 
-> 💡 Prefira seletores dedicados a teste (`data-cy="..."`) — são mais estáveis que classes CSS ou textos.
+> 💡 Prefira seletores dedicados a teste (`data-cy="..."`) ou Testing Library (`cy.findByRole`).
 
 ---
 
 ## ▶️ Execução
 
-| Comando                | Descrição                              |
-| ---------------------- | -------------------------------------- |
-| `npm run cy:open:dev`  | Abre a interface do Cypress em dev     |
-| `npm run cy:open:prod` | Abre a interface do Cypress em prod    |
-| `npm run cy:run:dev`   | Executa em modo headless em dev        |
-| `npm run cy:run:prod`  | Executa em modo headless em prod       |
+| Comando                    | Descrição                                                              |
+| -------------------------- | ---------------------------------------------------------------------- |
+| `npm run cy:open:dev`      | Abre a interface do Cypress em dev                                     |
+| `npm run cy:run:dev`       | Executa todos os specs em dev (headless)                               |
+| `npm run cy:run:prod`      | Executa em prod                                                        |
+| `npm run cy:run:dev:suite` | Suíte em 2 etapas: login sozinho, depois os módulos (mínimo de logins) |
+| `npm run lint` / `format`  | ESLint / Prettier                                                      |
+| `npm run allure:gerar`     | Gera o HTML do Allure da última execução (`-- 2` junta as 2 últimas)   |
+| `npm run allure:abrir`     | Gera e abre em `http://127.0.0.1`                                      |
+| `npm run allure:checar`    | Placar por categoria; falha só com "Falha nova"                        |
+| `npm run carga:dev`        | Teste de carga de leitura (JMeter) no DEV                              |
 
----
+Opções úteis no `cypress run` (via `--expose`):
 
-## 🚀 CI/CD
+- `fakerSeed=<n>` — repete os mesmos dados fictícios de uma execução que falhou;
+- `atualizarVisual=true` — regrava as referências visuais após uma mudança de layout aprovada;
+- `diagnostico=true` — liga a gravação de arquivos de investigação em `cypress/_debug/`.
 
-* **GitHub Actions:** `.github/workflows/cypress.yml` — cadastre `BASE_URL_DEV`, `DEV_USER` e `DEV_PASSWORD` em *Settings → Secrets and variables → Actions*.
-* **GitLab CI:** `.gitlab-ci.yml` — cadastre as mesmas variáveis em *Settings → CI/CD → Variables* (marcadas como *Masked*).
+> **Terminal do VS Code:** ele exporta `ELECTRON_RUN_AS_NODE` e o Cypress não abre. Remova antes: `unset ELECTRON_RUN_AS_NODE` (bash) ou `Remove-Item Env:ELECTRON_RUN_AS_NODE` (PowerShell). O `cy:run:dev:suite` já faz isso.
 
 ---
 
 ## 📊 Relatórios e evidências
 
-* Relatório HTML (Mochawesome) e JUnit: `cypress/reports/`
-* Screenshots de falhas: `cypress/screenshots/`
+Cada `cypress run` grava numa pasta própria, sem apagar as anteriores:
+
+```
+cypress/reports/historico/
+└── 2026-01-01_10-00-00/
+    ├── allure-results/     # resultados brutos
+    ├── allure-report/      # HTML (npm run allure:gerar)
+    ├── screenshots/        # prints das falhas
+    └── visual/             # imagens de diferença da regressão visual
+```
+
+Categorias do Allure (`allurerc.mjs`):
+
+- **Bug conhecido (já reportado)** — falhas registradas em `support/bugsConhecidos.js`;
+- **Mudança visual (revisar)** — diferença acima do limite na regressão visual;
+- **Falha nova (investigar)** — todo o resto; é a única que reprova o CI.
+
+Ao falhar, o HTML da tela também vai para `cypress/_debug/falhas/`.
+
+---
+
+## 🚀 CI/CD
+
+`.github/workflows/e2e.yml` roda a suíte agendada (seg–sex) e sob demanda num runner próprio. Passo a passo em [`docs/ci-github-actions.md`](docs/ci-github-actions.md).
 
 ---
 
 ## 💡 Boas práticas aplicadas
 
-* Page Object Pattern (seletores separados das ações)
-* Padrão AAA (Arrange / Act / Assert) nos specs
-* Comandos customizados reutilizáveis e idempotentes
-* Credenciais fora do código, por ambiente
-* Separação de specs por domínio
-* Asserções por URL/elemento em vez de esperas fixas
+- Page Object Pattern (seletores separados das ações)
+- Padrão AAA nos specs
+- Sessão reaproveitada com `cy.session` (menos logins)
+- Gravação conferida pela API (`cy.escutarGravacao` / `cy.verificarGravacao`) em vez de esperas fixas
+- Dados pessoais sempre fictícios (LGPD) e credenciais fora do código
+- Bugs conhecidos separados de falhas novas
+- Lint e formatação padronizados
+
+---
+
+## 👨‍💻 Autor
+
+Desenvolvido por Natan — https://github.com/Nataansl
